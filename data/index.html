@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Config ESP32</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: monospace;
+      background: #0d1117;
+      color: #c9d1d9;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 { color: #58a6ff; margin-bottom: 6px; font-size: 1.4rem; }
+    .sub { color: #8b949e; font-size: 0.85rem; margin-bottom: 28px; }
+    .card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 24px;
+      width: 100%;
+      max-width: 480px;
+      margin-bottom: 16px;
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab {
+      padding: 6px 14px; border-radius: 6px;
+      border: 1px solid #30363d; background: transparent;
+      color: #8b949e; cursor: pointer; font-size: 13px;
+    }
+    .tab.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+    textarea {
+      width: 100%; height: 150px;
+      background: #0d1117; color: #c9d1d9;
+      border: 1px solid #30363d; border-radius: 6px;
+      padding: 12px; font-family: monospace; font-size: 13px; resize: vertical;
+    }
+    textarea:focus { outline: none; border-color: #58a6ff; }
+    .hint { font-size: 11px; color: #484f58; margin-top: 6px; }
+    button.send {
+      width: 100%; margin-top: 12px; padding: 10px;
+      background: #238636; border: none; border-radius: 6px;
+      color: #fff; font-size: 14px; cursor: pointer;
+    }
+    button.send:hover { background: #2ea043; }
+    #resp {
+      background: #161b22; border: 1px solid #30363d;
+      border-radius: 10px; padding: 16px;
+      width: 100%; max-width: 480px;
+      font-size: 13px; white-space: pre-wrap;
+      min-height: 56px; color: #8b949e;
+    }
+    #resp.ok  { border-color: #238636; color: #3fb950; }
+    #resp.err { border-color: #da3633; color: #f85149; }
+  </style>
+</head>
+<body>
+  <h1>ESP32 Config Panel</h1>
+  <p class="sub">Modifica el comportamiento sin tocar el codigo</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="setModo('json', this)">JSON</button>
+      <button class="tab"        onclick="setModo('txt', this)">TXT</button>
+    </div>
+    <textarea id="cuerpo" placeholder='{"velocidad":120,"modo":"auto","led":true,"intervalo":500}'></textarea>
+    <p class="hint" id="hint">JSON: {"clave": valor, ...}</p>
+    <button class="send" onclick="enviar()">Cargar configuracion</button>
+  </div>
+
+  <div id="resp">Esperando respuesta del ESP32...</div>
+
+  <script>
+    let modo = 'json';
+
+    function setModo(m, btn) {
+      modo = m;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      const ta = document.getElementById('cuerpo');
+      const h  = document.getElementById('hint');
+      if (m === 'json') {
+        ta.placeholder = '{"velocidad":120,"modo":"auto","led":true,"intervalo":500}';
+        h.textContent  = 'JSON: {"clave": valor, ...}';
+      } else {
+        ta.placeholder = 'velocidad=120\nmodo=auto\nled=1\nintervalo=500';
+        h.textContent  = 'TXT: clave=valor (una por linea)';
+      }
+    }
+
+    async function enviar() {
+      const body = document.getElementById('cuerpo').value.trim();
+      const resp = document.getElementById('resp');
+      resp.className   = '';
+      resp.textContent = 'Enviando...';
+
+      const url  = modo === 'json' ? '/config/json' : '/config/txt';
+      const type = modo === 'json' ? 'application/json' : 'text/plain';
+
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': type },
+          body
+        });
+        const t = await r.text();
+        resp.textContent = t;
+        resp.className   = r.ok ? 'ok' : 'err';
+      } catch(e) {
+        resp.textContent = 'Error de conexion: ' + e.message;
+        resp.className   = 'err';
+      }
+    }
+  </script>
+</body>
+</html>
